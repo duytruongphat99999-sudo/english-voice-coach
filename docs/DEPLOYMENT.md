@@ -69,3 +69,11 @@ Verify the actual transport as well as app readiness:
 cd web
 node scripts/verify-startup.mjs https://english.duytruongphatco.com --expect-http2
 ```
+
+## Private internship preview
+
+The signed application session protects `/tts/` (four-skill lab), `/tts/web` (learner demo), and their assets. The root URL serves the free course. Use the last Cloudflare bypass rule for `/tts/*` so authenticated responses never enter the shared cache. Nginx sends private responses with `Cache-Control: private, no-store`.
+
+Build a reviewed commit of the private `english-learning-tts` repository with Node.js 24. In PowerShell run `npm ci`, `npm run check`, and `npm test`. Set `$env:ELT_BASE_PATH = '/tts/'` and run `npm run build`. Place the **contents of `dist`** in a fresh version directory inside the deployment host's ignored `data/tts-preview/` directory. Add a `revision.json` with the reviewed Git commit under the `commit` key. Retain the previous version directory for rollback. Point the read-only Compose mount at the new release by moving the version directory to `data/tts-preview/current` after moving any previous `current` aside. Recreate the web container so Docker mounts the new directory.
+
+Use `docker compose build evc-web` when the Nginx configuration changes and `docker compose up -d --no-deps --force-recreate evc-web` to switch the web release. Afterward, sign in to verify both screens, `revision.json`, and a sample audio request. Open a new guest session and verify that the preview pages and their asset URLs prompt for login while `/` still opens. To roll back the preview, restore the previous `current` directory and recreate `evc-web`. Treat each update as a manual promotion of a reviewed private commit because the preview shares the origin with the owner app.

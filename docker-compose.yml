@@ -129,6 +129,8 @@ services:
         condition: service_healthy
     ports:
       - "127.0.0.1:4323:80"
+    volumes:
+      - ./data/tts-preview/current:/usr/share/nginx/html/tts:ro
     healthcheck:
       # Chua dang nhap thi `/` tra 302 ve /login.html — do la trang thai DUNG.
       # wget coi 302/401 la loi nen khong dung --spider duoc; doc dong status.
