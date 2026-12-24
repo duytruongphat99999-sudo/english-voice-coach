@@ -72,7 +72,7 @@ node scripts/verify-startup.mjs https://english.duytruongphatco.com --expect-htt
 
 ## Private internship preview
 
-The signed application session protects `/tts/` (four-skill lab), `/tts/web` (learner demo), and their assets. The root URL serves the free course. Use the last Cloudflare bypass rule for `/tts/*` so authenticated responses never enter the shared cache. Nginx sends private responses with `Cache-Control: private, no-store`.
+The signed application session protects `/tts/` (four-skill lab), `/tts/web` (learner demo), and their assets. The root URL serves the free course. Use the last Cloudflare bypass rule for `/tts/*` so authenticated responses never enter the shared cache. Nginx sends `Cache-Control: private, no-store, no-transform` to keep the preview private and prevent Cloudflare from injecting its Web Analytics beacon into the preview HTML.
 
 Build a reviewed commit of the private `english-learning-tts` repository with Node.js 24. In PowerShell run `npm ci`, `npm run check`, and `npm test`. Set `$env:ELT_BASE_PATH = '/tts/'` and run `npm run build`. Place the **contents of `dist`** in a fresh version directory inside the deployment host's ignored `data/tts-preview/` directory. Add a `revision.json` with the reviewed Git commit under the `commit` key. Retain the previous version directory for rollback. Point the read-only Compose mount at the new release by moving the version directory to `data/tts-preview/current` after moving any previous `current` aside. Recreate the web container so Docker mounts the new directory.
 
