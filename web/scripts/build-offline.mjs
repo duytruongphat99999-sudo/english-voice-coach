@@ -36,9 +36,10 @@ self.addEventListener('install',event=>event.waitUntil((async()=>{
   if(!study.ok)throw new Error('Foundation course unavailable');
   await cache.put('/study',study);
   if(manifest.ok){
-    const assets=(await manifest.json()).assets;
+    const assets=(await manifest.clone().json()).assets;
     if(!Array.isArray(assets)||!assets.every(url=>typeof url==='string'&&/^\\/learner\\/(?:_astro|samples)\\/[a-zA-Z0-9._/~-]+$/.test(url)))throw new Error('Invalid learner assets');
     await cache.addAll(assets);
+    await cache.put('/learner/offline.json',manifest);
   }
   await cache.put('/',page);
   await self.skipWaiting();
@@ -81,7 +82,7 @@ self.addEventListener('fetch',event=>{
       return res;
     })());return;
   }
-  if(CORE.includes(url.pathname)||url.pathname.startsWith('/learner/_astro/'))event.respondWith(caches.open(SHELL).then(async c=>(await c.match(url.pathname))||fetch(req)));
+  if(CORE.includes(url.pathname)||url.pathname==='/learner/offline.json'||url.pathname.startsWith('/learner/_astro/'))event.respondWith(caches.open(SHELL).then(async c=>(await c.match(url.pathname))||fetch(req)));
 });
 `);
 console.log('Offline shell:',hash,core.length,'files');
