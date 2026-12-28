@@ -1,0 +1,29 @@
+# Optional private SQL snapshot and read-only PTE preview gateway.
+services:
+  tts-sql:
+    image: mcr.microsoft.com/mssql/server@sha256:8b39805405ae65bd6342cc9e848ee8fe33f7af819b85899654610c368ebfb901
+    restart: unless-stopped
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Express
+      MSSQL_SA_PASSWORD: ${TTS_SQL_ADMIN_PASSWORD:?Set TTS_SQL_ADMIN_PASSWORD}
+      MSSQL_MEMORY_LIMIT_MB: "2048"
+    mem_limit: 3g
+    volumes:
+      - tts-sql-data:/var/opt/mssql
+    networks: [tts-db]
+
+  tts-sql-api:
+    build: ./tts-runtime
+    init: true
+    restart: unless-stopped
+    depends_on: [tts-sql]
+    volumes:
+      - ./data/tts-sql/reader-password:/run/config/reader-password:ro
+    networks: [evc, tts-db]
+
+volumes:
+  tts-sql-data:
+networks:
+  tts-db:
+    internal: true
