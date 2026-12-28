@@ -3,6 +3,7 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci --no-audit --no-fund
 COPY . .
+ARG EVC_LEARNER_REVISION
 RUN npm run build
 
 FROM nginx:alpine AS runtime

@@ -101,7 +101,8 @@ export default function StudyApp() {
   function navigate(v:View,l=lesson,m=mode){
     setView(v);setLesson(l);setMode(m);
     const p=new URLSearchParams({view:v});if(v==='lesson'){p.set('id',l.id);p.set('mode',m);}
-    history.pushState(null,'',v==='home'?'/':`/?${p}`);window.scrollTo({top:0,behavior:'instant'});
+    const home=location.pathname==='/study'?'/study':'/';
+    history.pushState(null,'',v==='home'?home:`${home}?${p}`);window.scrollTo({top:0,behavior:'instant'});
   }
   function finish(l:StudyLesson,m:Mode,latest=progress){
     const key=`${l.id}:${m}`;
@@ -136,9 +137,9 @@ export default function StudyApp() {
         <aside class="pte-preview" aria-label="Bản luyện PTE mới">
           <div>
             <h2>Luyện PTE mới</h2>
-            <p>Giao diện học viên có bài hằng ngày và 22 dạng PTE. Cần đăng nhập.</p>
+            <p>Luyện 22 dạng PTE trong lớp học trên trang chính.</p>
           </div>
-          <a class="secondary" href="/tts/web">Mở web học viên <Icon name="arrow" size={18}/></a>
+          <a class="secondary" href="/#/luyen-de/pte">Mở bài luyện PTE <Icon name="arrow" size={18}/></a>
         </aside>
         {!learner&&<section class="setup-invitation"><div><h2>Bài học phù hợp với bạn, từ hôm nay.</h2><p>Chọn mục tiêu, mức bắt đầu và sở thích. Chưa chọn? App bắt đầu với tiếng Anh nền tảng A1.</p></div><button class="primary" onClick={()=>setup()}>Tạo lộ trình của tôi <Icon name="arrow" size={18}/></button></section>}
         {learner&&<div class="learner-strip"><span>{learner.name} · Mục tiêu PTE {learner.goal}</span><button class="text-link" onClick={()=>setup(learner)}>Chỉnh lộ trình</button></div>}

@@ -72,7 +72,8 @@ test('wrong dictation corrected after viewing answer still counts as needing pra
 });
 test('all four level paths and public PTE guide remain accessible without private history',async({page})=>{
   await page.goto('/?view=path');await expect(page.locator('.level-path li')).toHaveCount(6);await expect(page.locator('.skill-progress-item')).toHaveCount(4);await page.getByRole('button',{name:'Xem chặng luyện PTE'}).click();
-  await expect(page.locator('.pte-task-list article')).toHaveCount(22);await expect(page.getByText(/chưa có chấm thi thử PTE/)).toBeVisible();
+  await expect(page.locator('.pte-task-list article')).toHaveCount(22);
+  await expect(page.getByRole('link',{name:'Mở bài luyện PTE'})).toHaveAttribute('href','/#/luyen-de/pte');
 });
 test('medical lessons filter by level and all setup screens fit narrow phones',async({page})=>{
   await page.setViewportSize({width:320,height:740});await page.goto('/?view=setup');

@@ -15,11 +15,13 @@ for(let i=0;i<assets.length;i++){
 // Start the hydration dependency graph alongside the document, not after CSS.
 html=html.replace('</head>',assets.filter(url=>url.endsWith('.js')).map(url=>`<link rel="modulepreload" href="${url}">`).join('')+'</head>');
 writeFileSync(resolve(dir,'index.html'),html);
+writeFileSync(resolve(dir,'study.html'),html);
 const core=['/','/manifest.webmanifest','/icon.svg','/icon-192.png','/icon-512.png','/icon-maskable.png',...assets];
-const hash=createHash('sha256').update(html).digest('hex').slice(0,12);
+const hash=createHash('sha256').update(html).update(process.env.EVC_LEARNER_REVISION||'').digest('hex').slice(0,12);
 writeFileSync(resolve(dir,'sw.js'),`
 const SHELL='evc-study-shell-${hash}';
 const AUDIO='evc-study-audio-v1';
+const LEARNER='evc-learner-assets-v1';
 const CORE=${JSON.stringify(core)};
 self.addEventListener('install',event=>event.waitUntil((async()=>{
   const cache=await caches.open(SHELL);
@@ -27,6 +29,17 @@ self.addEventListener('install',event=>event.waitUntil((async()=>{
   // Use the explicit, versioned document rather than a CDN-cached homepage.
   const page=await fetch('/index.html?evc-build=${hash}',{cache:'reload'});
   if(!page.ok||!page.headers.get('Content-Type')?.includes('text/html'))throw new Error('Offline document unavailable');
+  const [study,manifest]=await Promise.all([
+    fetch('/study.html',{cache:'reload'}),
+    fetch('/learner/offline.json',{cache:'reload'}),
+  ]);
+  if(!study.ok)throw new Error('Foundation course unavailable');
+  await cache.put('/study',study);
+  if(manifest.ok){
+    const assets=(await manifest.json()).assets;
+    if(!Array.isArray(assets)||!assets.every(url=>typeof url==='string'&&/^\\/learner\\/(?:_astro|samples)\\/[a-zA-Z0-9._/~-]+$/.test(url)))throw new Error('Invalid learner assets');
+    await cache.addAll(assets);
+  }
   await cache.put('/',page);
   await self.skipWaiting();
 })()));
@@ -39,33 +52,36 @@ self.addEventListener('fetch',event=>{
   const req=event.request,url=new URL(req.url);
   if(req.method!=='GET'||url.origin!==self.location.origin)return;
   // Personal pages and all APIs ALWAYS go to the server.
-  if(url.pathname==='/'||url.pathname==='/index.html'){
+  if(['/','/index.html','/study','/study.html'].includes(url.pathname)){
     event.respondWith((async()=>{
       // This versioned shell includes all its dependencies. A stalled mobile
       // connection must never block an already installed public learning app.
-      const cached=await (await caches.open(SHELL)).match('/');
+      const page=url.pathname.startsWith('/study')?'/study':'/';
+      const cached=await (await caches.open(SHELL)).match(page);
+      if(cached&&page==='/'&&url.searchParams.get('view')&&cached.headers.get('X-Evc-Learner')==='1')return Response.redirect(new URL('/study'+url.search,url),302);
       if(cached)return cached;
       try{const res=await fetch(req);if(res.ok&&!res.redirected)return res;}catch{}
       return Response.error();
     })());return;
   }
-  if(url.pathname.startsWith('/audio/study/')){
+  const isLearnerAudio=url.pathname.startsWith('/learner/samples/')&&/\\.(?:mp3|wav)$/.test(url.pathname);
+  if(url.pathname.startsWith('/audio/study/')||isLearnerAudio){
     event.respondWith((async()=>{
-      const cache=await caches.open(AUDIO);let res=await cache.match(url.pathname);
+      const cache=await caches.open(isLearnerAudio?LEARNER:AUDIO);let res=await (await caches.open(SHELL)).match(url.pathname)||await cache.match(url.pathname);
       if(!res){res=await fetch(new Request(req,{headers:new Headers()}));if(res.ok&&res.headers.get('Content-Type')?.startsWith('audio/')){try{await cache.put(url.pathname,res.clone());}catch{}}}
       if(req.headers.has('range')&&res.status===200){
         const bytes=await res.arrayBuffer(),range=/^bytes=(\\d*)-(\\d*)$/.exec(req.headers.get('range'));
         if(!range)return new Response(null,{status:416,headers:{'Content-Range':'bytes */'+bytes.byteLength}});
         const start=range[1]?Number(range[1]):Math.max(0,bytes.byteLength-Number(range[2]));
         let end=range[1]&&range[2]?Number(range[2]):bytes.byteLength-1;
-        if(start>end||start>=bytes.byteLength)return new Response(null,{status:416,headers:{'Content-Range':'bytes */'+bytes.byteLength}});
+      if((!range[1]&&!range[2])||start>end||start>=bytes.byteLength)return new Response(null,{status:416,headers:{'Content-Range':'bytes */'+bytes.byteLength}});
         end=Math.min(end,bytes.byteLength-1);
-        return new Response(bytes.slice(start,end+1),{status:206,headers:{'Content-Type':'audio/mpeg','Content-Range':'bytes '+start+'-'+end+'/'+bytes.byteLength,'Content-Length':String(end-start+1),'Accept-Ranges':'bytes'}});
+      return new Response(bytes.slice(start,end+1),{status:206,headers:{'Content-Type':res.headers.get('Content-Type')||'audio/mpeg','Content-Range':'bytes '+start+'-'+end+'/'+bytes.byteLength,'Content-Length':String(end-start+1),'Accept-Ranges':'bytes'}});
       }
       return res;
     })());return;
   }
-  if(CORE.includes(url.pathname))event.respondWith(caches.open(SHELL).then(async c=>(await c.match(url.pathname))||fetch(req)));
+  if(CORE.includes(url.pathname)||url.pathname.startsWith('/learner/_astro/'))event.respondWith(caches.open(SHELL).then(async c=>(await c.match(url.pathname))||fetch(req)));
 });
 `);
 console.log('Offline shell:',hash,core.length,'files');

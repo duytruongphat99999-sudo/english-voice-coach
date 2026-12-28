@@ -4,6 +4,8 @@
 
 Học tiếng Anh cho người Việt, ưu tiên điện thoại. Miễn phí, không quảng cáo, không cần tài khoản ở khu học chung.
 
+Domain chính mở lớp **Tiếng Anh Mỗi Ngày** với lộ trình Unit, bài kiểm tra đầu vào, bốn kỹ năng và 22 dạng PTE dùng học liệu tĩnh. [Lớp học nền tảng](https://english.duytruongphatco.com/study) giữ bộ bài A1–C2 và hồ sơ lưu trên thiết bị. Các tính năng bên dưới mô tả lớp nền tảng.
+
 - 48 chủ đề với 240 câu nghe có sẵn, từ nền tảng đến bài luyện học thuật nâng cao.
 - Ngành y và điện là nhánh tự chọn; người mới luôn bắt đầu bằng nền tảng A1. Có 6 chủ đề y khoa chung và 9 chủ đề ngành điện, cùng các chủ đề y/da liễu có sẵn.
 - Nghe: giấu câu trước khi nghe, hiện bản dịch và tự đánh giá trí nhớ.
@@ -18,7 +20,7 @@ Học tiếng Anh cho người Việt, ưu tiên điện thoại. Miễn phí, k
 
 PTE Academic là trục chính. PTE 90 overall tương ứng IELTS 9.0 overall theo Pearson; app không cam kết thi đạt và không dùng điểm câu ngắn làm điểm PTE. Bốn kỹ năng có mức luyện độc lập A1–C2; y và điện chỉ thêm ngữ cảnh tự chọn sau nền tảng. Chi tiết cơ chế, lưu trữ, nhập/xuất và giới hạn bộ bài: [Lộ trình học cá nhân](docs/LEARNING-PATH.md).
 
-Trang **Các dạng bài PTE** mở công khai có danh mục 22 dạng; bộ luyện thi chuyên sâu và AI hiện vẫn ở khu cá nhân có mật khẩu.
+Trang chính có bài luyện miễn phí theo 22 dạng PTE. Khu cá nhân có mật khẩu phục vụ thêm luyện đề, huấn luyện với AI và dữ liệu SQL Server của bản xem trước.
 
 ## Học offline
 
@@ -58,6 +60,10 @@ bash scripts/preload-models.sh
 Web: localhost:4323; API: localhost:3040; speaches: localhost:8010. Các cổng chỉ bind loopback. nginx mở `/`, file bài nghe, font, manifest và tài nguyên build; mọi API cá nhân và các trang khác vẫn yêu cầu cookie hợp lệ. Service worker không cache API, trang đăng nhập hoặc lịch sử riêng.
 
 Cloudflare tunnel tùy chọn dùng `docker-compose.cloudflared.yml`. Public hostname phải trỏ tới `http://localhost:4323`. Đặt token trong `.env`; không commit credential. `scripts/tunnel-up.sh` kiểm tra API riêng vẫn bị chặn trước khi mở tunnel. `/api/today` là giao diện dùng nội bộ cho n8n; không mở công khai.
+
+Trên máy triển khai, `data/learner-release/current` chứa bản phát hành lớp Tiếng Anh Mỗi Ngày đã được owner duyệt. Nginx phục vụ màn học viên của bản phát hành ở `/` và tài nguyên dưới `/learner/`. Khi chưa gắn bản phát hành, `/` dùng lớp nền tảng từ repo này. `/study` giữ lớp nền tảng và các liên kết cũ có tham số `view` được chuyển sang đó.
+
+Khi thay bản phát hành lớp Tiếng Anh Mỗi Ngày, build lại image web với `--build-arg EVC_LEARNER_REVISION=<sha>`. Service worker dùng SHA này để làm mới bản sao offline. Xác nhận trang gốc, `/study` và quyền truy cập `/tts/api/catalog` trên bản thử trước khi chuyển production.
 
 ## Kiểm thử
 
