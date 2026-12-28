@@ -149,7 +149,11 @@
         // tuyet doi, neu khong trang nay thanh ban dap chuyen huong di noi khac.
         function nextPath() {
           var raw = new URLSearchParams(location.search).get('next') || '/coach';
-          return /^\/(?!\/)/.test(raw) ? raw : '/';
+          if (!raw.startsWith('/') || raw.startsWith('//') || /[\\\s]/.test(raw)) return '/';
+          var target = new URL(raw, location.origin);
+          if (target.origin !== location.origin) return '/';
+          if (!target.hash) target.hash = location.hash;
+          return target.href;
         }
 
         p.focus();

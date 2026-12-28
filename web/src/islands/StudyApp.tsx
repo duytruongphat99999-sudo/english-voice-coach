@@ -133,6 +133,13 @@ export default function StudyApp() {
       {view==='pte'&&<PteJourney learner={currentLearner} back={()=>navigate('path')}/>}
       {view==='home'&&<>
         <section class="welcome"><div><span class="eyebrow">NỀN TẢNG → HỌC THUẬT → PTE</span><h1>Mỗi ngày một chút.<br/><span>Tiến đến PTE {currentLearner.goal}.</span></h1><p>{learner?`${learner.name} · ${INTEREST_NAMES[learner.interest]} · ${learner.minutes} phút/ngày`:'Bắt đầu đúng sức. Luyện đều cả nghe, nói, đọc, viết.'}</p></div><span class="free-label welcome-label">Miễn phí · Không cần tài khoản</span></section>
+        <aside class="pte-preview" aria-label="Bản luyện PTE mới">
+          <div>
+            <h2>Luyện PTE mới</h2>
+            <p>22 dạng bài và âm thanh luyện nghe. Cần đăng nhập.</p>
+          </div>
+          <a class="secondary" href="/tts/web#/luyen-de/pte">Mở bản luyện PTE mới <Icon name="arrow" size={18}/></a>
+        </aside>
         {!learner&&<section class="setup-invitation"><div><h2>Bài học phù hợp với bạn, từ hôm nay.</h2><p>Chọn mục tiêu, mức bắt đầu và sở thích. Chưa chọn? App bắt đầu với tiếng Anh nền tảng A1.</p></div><button class="primary" onClick={()=>setup()}>Tạo lộ trình của tôi <Icon name="arrow" size={18}/></button></section>}
         {learner&&<div class="learner-strip"><span>{learner.name} · Mục tiêu PTE {learner.goal}</span><button class="text-link" onClick={()=>setup(learner)}>Chỉnh lộ trình</button></div>}
         {learner&&<p class="daily-plan-note">{dailyDone>=dailyTarget?'Đã đủ nhịp học hôm nay. Bạn có thể ôn lại hoặc tiếp tục nếu muốn.':`Nhịp học hôm nay: ${dailyDone}/${dailyTarget} bài ngắn, khoảng ${learner.minutes} phút. Thời gian thực tế tùy mỗi người.`}</p>}
