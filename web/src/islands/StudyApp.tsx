@@ -136,9 +136,9 @@ export default function StudyApp() {
         <aside class="pte-preview" aria-label="Bản luyện PTE mới">
           <div>
             <h2>Luyện PTE mới</h2>
-            <p>22 dạng bài và âm thanh luyện nghe. Cần đăng nhập.</p>
+            <p>Giao diện học viên có bài hằng ngày và 22 dạng PTE. Cần đăng nhập.</p>
           </div>
-          <a class="secondary" href="/tts/web#/luyen-de/pte">Mở bản luyện PTE mới <Icon name="arrow" size={18}/></a>
+          <a class="secondary" href="/tts/web">Mở web học viên <Icon name="arrow" size={18}/></a>
         </aside>
         {!learner&&<section class="setup-invitation"><div><h2>Bài học phù hợp với bạn, từ hôm nay.</h2><p>Chọn mục tiêu, mức bắt đầu và sở thích. Chưa chọn? App bắt đầu với tiếng Anh nền tảng A1.</p></div><button class="primary" onClick={()=>setup()}>Tạo lộ trình của tôi <Icon name="arrow" size={18}/></button></section>}
         {learner&&<div class="learner-strip"><span>{learner.name} · Mục tiêu PTE {learner.goal}</span><button class="text-link" onClick={()=>setup(learner)}>Chỉnh lộ trình</button></div>}
