@@ -19,3 +19,7 @@ SQL Server Express 2025 có volume riêng và chỉ hiện diện trên mạng D
 Kho /tts/library dùng database english_learning_20261228. Khôi phục bản sao lưu vào database mới trên SQL Server 2025 và chạy tệp kiểm tra của gói trước khi nối. learner-library.sql cấp đúng năm quyền đọc cho login tts_catalog_reader đã có. Kho chỉ đọc nội dung đã phát hành. API luyện PTE hiện có tiếp tục lấy từ english_learning_tts để giữ liên kết bản thu.
 
 Đặt hai thư mục âm thanh theo đúng storage_key dưới data/tts-import-20261229/media/. So SHA-256 với catalog.media_assets trước khi đưa vào mount chỉ đọc. Nginx phát âm thanh qua API có phiên đăng nhập và chỉ mở các bản đã phát hành. Tệp sao lưu, ZIP, bản ghi nguồn hạn chế và mật khẩu nằm ngoài Git. Sau khi cập nhật, kiểm tra /tts/api/library trả 401 cho khách và đủ ba danh mục khi đăng nhập.
+
+### Kho miễn phí trên trang chính
+
+Chạy public-library.sql trên kho đã khôi phục để chốt đúng các ID trong đợt phát hành. Script kiểm cả quyền hiện hành của dữ liệu phụ thuộc và chặn nguồn BOOK-01, DATA-01. API công khai chỉ đọc những ID đã chọn và vẫn áp dụng các view live. Nội dung mới chưa duyệt nằm ngoài danh sách. Đường dẫn /hoc-lieu hiển thị kho cho khách và gọi API /learner/library theo từng trang. Nginx chỉ phát tệp mà API tìm được bằng ID bản thu đã phát hành.

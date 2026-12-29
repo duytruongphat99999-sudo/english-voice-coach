@@ -14,3 +14,6 @@ body:has(.sql-library) { background: #f6f7f2; color: #1d2b24; }
 .sql-library audio { width: 100%; max-width: 28rem; }
 .sql-library label { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
 .sql-library select { min-height: 44px; padding: .4rem .6rem; border: 1px solid #829689; border-radius: .5rem; }
+.sql-library-heading { margin: 1rem 0; line-height: 1.2; }
+.sql-library-credit ul { margin: .4rem 0; padding-left: 1.2rem; }
+.sql-library-credit ul li { border: 0; padding: .2rem 0; }
