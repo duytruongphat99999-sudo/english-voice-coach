@@ -1,6 +1,7 @@
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import sql from 'mssql';
+import {practiceRoute,servePractice} from './public-practice.mjs';
 
 const password = readFileSync('/run/config/reader-password', 'utf8').trim();
 const config = {
@@ -74,6 +75,7 @@ const publicCollections = {
 const uuid = '[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}';
 const detailRoute = new RegExp('^/library/items/('+uuid+')$');
 const audioRoute = new RegExp('^/library/audio/('+uuid+')$');
+const skills = ['reading','listening','writing','speaking','vocabulary','grammar'];
 const itemKinds = ['exam','grammar','lesson','listening','news','reading','resource','writing'];
 const audioKey = /^(?:daily\/[\w-]+|samples\/(?:[\w-]+\/)*[\w-]+)\.(mp3|wav)$/;
 
@@ -85,13 +87,14 @@ async function browseLibrary(path, params, res, publicOnly = false) {
     const group = params.get('group') || 'items';
     const page = Number(params.get('page') || 1);
     const kind = params.get('kind') || '';
+    const validKinds=group==='items'?itemKinds:publicOnly&&group==='sets'?skills:[];
     if(!Object.hasOwn(groups,group) || !Number.isInteger(page) || page<1 || page>100 ||
-      (kind && (group!=='items' || !itemKinds.includes(kind)))){
+      (kind && !validKinds.includes(kind))){
       return reply(res,400,{code:'invalid_page'});
     }
     const {table,fields,order} = groups[group];
     const query = (await library.pool()).request().input('offset',sql.Int,(page-1)*pageSize);
-    const filter = kind ? ' WHERE item_type=@kind' : '';
+    const filter = kind ? (group==='items'?' WHERE item_type=@kind':' WHERE skill=@kind') : '';
     if(kind)query.input('kind',sql.VarChar(16),kind);
     const entryFields = publicOnly && group !== 'items'
       ? fields + ", (SELECT attribution, license, license_url, source_url, use_role FROM catalog.tts_public_credits c WHERE c.id=x." +
@@ -129,10 +132,12 @@ async function browseLibrary(path, params, res, publicOnly = false) {
 }
 
 const server = createServer(async (req, res) => {
-  if (req.method !== 'GET') return reply(res, 405, { code: 'method_not_allowed' });
-  const url = new URL(req.url ?? '/', 'http://localhost');
-  const path = url.pathname;
   try {
+    const url = new URL(req.url ?? '/', 'http://localhost');
+    const path = url.pathname;
+    const practice = practiceRoute.exec(path);
+    if (practice) return await servePractice(req,res,practice,library,reply);
+    if (req.method !== 'GET') return reply(res, 405, { code: 'method_not_allowed' });
     if (path === '/public-library' || path.startsWith('/public-library/')) return await browseLibrary('/'+path.slice('/public-'.length),url.searchParams,res,true);
     if (path === '/library' || path.startsWith('/library/')) return await browseLibrary(path,url.searchParams,res);
     if (path === '/catalog') {
@@ -146,7 +151,7 @@ const server = createServer(async (req, res) => {
     if (!kinds) return reply(res, 404, { code: 'not_found' });
     return reply(res, 200, { source: 'sqlserver', items: await exercises(kinds) });
   } catch (error) {
-    console.error('PTE catalog read failed', error.code ?? error.name);
+    console.error('Learning API request failed', error.code ?? error.name);
     return reply(res, 503, { code: 'catalog_unavailable' });
   }
 });

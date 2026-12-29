@@ -23,3 +23,7 @@ Kho /tts/library dùng database english_learning_20261228. Khôi phục bản sa
 ### Kho miễn phí trên trang chính
 
 Chạy public-library.sql trên kho đã khôi phục để chốt đúng các ID trong đợt phát hành. Script kiểm cả quyền hiện hành của dữ liệu phụ thuộc và chặn nguồn BOOK-01, DATA-01. API công khai chỉ đọc những ID đã chọn và vẫn áp dụng các view live. Nội dung mới chưa duyệt nằm ngoài danh sách. Đường dẫn /hoc-lieu hiển thị kho cho khách và gọi API /learner/library theo từng trang. Nginx chỉ phát tệp mà API tìm được bằng ID bản thu đã phát hành.
+
+### Làm bài ở phiên khách
+
+Chạy 'public-practice.sql' sau 'public-library.sql'. Hai thủ tục chỉ mở bộ thuộc danh sách phát hành và kiểm lại trạng thái quyền. API GET cung cấp câu hỏi, đoạn đọc và bản thu. POST nhận bài làm và trả kết quả chấm theo quy tắc SQL. Câu mở trả về bài mẫu và tiêu chí tự đối chiếu, thẻ từ trả về kết quả tự đánh dấu. Phiên khách không tạo tài khoản, và bài nộp không lưu dài hạn. Đáp án chỉ được trả khi nộp. Role API chỉ có quyền thực thi thủ tục, không có quyền SELECT bảng đáp án hoặc INSERT bảng tiến độ.

@@ -1,4 +1,5 @@
 import {useEffect,useState} from 'preact/hooks';
+import SqlPractice,{type Exercise} from './SqlPractice';
 import './tts-library.css';
 
 type Group='items'|'sets'|'words';
@@ -58,6 +59,18 @@ function LiveItem({id,onBack}:{id:string;onBack:()=>void}){
   </section>;
 }
 
+function LiveSet({id,onBack}:{id:string;onBack:()=>void}){
+  const {data,error,refresh}=useLibrary<Exercise>('/learner/library/sets/'+encodeURIComponent(id));
+  return <section class="sql-library-detail">
+    <button type="button" onClick={onBack}>Quay lại danh sách</button>
+    {error?<ErrorMessage status={error} retry={refresh}/>:!data?<p role="status">Đang mở bộ bài…</p>:<>
+      <h2>{data.set.title}</h2>
+      {data.set.description&&<p>{data.set.description}</p>}
+      <SqlPractice key={data.set.id} data={data}/>
+    </>}
+  </section>;
+}
+
 function rows<T>(input?:string):T[]{return input?JSON.parse(input) as T[]:[];}
 
 const safeLink=(value?:string)=>value?.startsWith('https://')||value?.startsWith('http://')?value:undefined;
@@ -81,10 +94,13 @@ export default function TtsLibrary(){
 }
 
 function Catalog({isPublic}:{isPublic:boolean}){
-  const [group,setGroup]=useState<Group>('items'),[page,setPage]=useState(1),[selected,setSelected]=useState<string|null>(null);
+  const [group,setGroup]=useState<Group>(()=>isPublic&&new URLSearchParams(location.search).get('loai')==='bai-tap'?'sets':'items'),[page,setPage]=useState(1),[selected,setSelected]=useState<string|null>(null);
   const [kind,setKind]=useState(()=>isPublic&&new URLSearchParams(location.search).get('loai')==='nghe'?'listening':'');
-  const {data,error,refresh}=useLibrary<List>(libraryPath()+'?group='+group+'&page='+page+(group==='items'&&kind?'&kind='+kind:''));
-  if(selected)return <div class="sql-library"><LiveItem id={selected} onBack={()=>setSelected(null)}/></div>;
+  const [skill,setSkill]=useState('');
+  const {data,error,refresh}=useLibrary<List>(libraryPath()+'?group='+group+'&page='+page+(group==='items'&&kind?'&kind='+kind:group==='sets'&&skill?'&kind='+skill:''));
+  if(selected)return <div class="sql-library">
+    {group==='sets'?<LiveSet id={selected} onBack={()=>setSelected(null)}/>:<LiveItem id={selected} onBack={()=>setSelected(null)}/>}
+  </div>;
   const max=Math.max(1,Math.ceil((data?.total??0)/(data?.pageSize??24)));
   return <div class="sql-library">
     <nav aria-label="Loại học liệu">{(Object.entries(groups) as [Group,string][]).map(([key,name])=><button key={key} type="button" aria-pressed={key===group} onClick={()=>{setGroup(key);setPage(1);}}>{name}</button>)}</nav>
@@ -92,10 +108,14 @@ function Catalog({isPublic}:{isPublic:boolean}){
       <option value="">Tất cả</option>
       {itemKinds.map(key=><option key={key} value={key}>{names[key]}</option>)}
     </select></label>}
+    {isPublic&&group==='sets'&&<label>Kỹ năng<select value={skill} onChange={e=>{setSkill(e.currentTarget.value);setPage(1);}}>
+      <option value="">Tất cả</option>
+      {['listening','speaking','reading','writing','grammar','vocabulary'].map(key=><option key={key} value={key}>{names[key]}</option>)}
+    </select></label>}
     {error?<ErrorMessage status={error} retry={refresh}/>:!data?<p role="status">Đang tải học liệu…</p>:<>
       <p role="status">{data.total} mục đã phát hành · Trang {page} / {max}</p>
       <ul class="sql-library-list">{data.items.map(item=><li key={item.id}>
-        {group==='items'?<button class="sql-library-title" type="button" onClick={()=>setSelected(item.id)}>{item.title_vi||item.title}</button>:<strong lang={group==='words'?'en':undefined}>{item.title}</strong>}
+        {(group==='items'||(isPublic&&group==='sets'))?<button class="sql-library-title" type="button" onClick={()=>setSelected(item.id)}>{item.title_vi||item.title}</button>:<strong lang={group==='words'?'en':undefined}>{item.title}</strong>}
         <p class="sql-library-credit">{[names[item.kind]??item.kind,item.level].filter(Boolean).join(' · ')}</p>
         {item.description&&<p>{item.description}</p>}
         {group==='words'&&<><p>{rows<string>(item.vi).join(', ')}</p>
