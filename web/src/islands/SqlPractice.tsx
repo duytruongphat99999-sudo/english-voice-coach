@@ -87,15 +87,17 @@ function AnswerInput({q,answer,pick,speaking}:{q:Question;answer?:Answer;pick:(a
     const rights=q.options.filter(o=>o.role==='match_right');
     return <fieldset><legend>Ghép từng cặp</legend>{q.options.filter(o=>o.role==='match_left').map(o=><label key={o.id}>
       <span>{o.text}</span>
-      <select aria-label={'Ghép với '+o.text} value={pairs.find(pair=>pair.left===o.id)?.right??''} onChange={e=>{
+      <select class="practice-match" aria-label={'Ghép với '+o.text} value={pairs.find(pair=>pair.left===o.id)?.right??''} onChange={e=>{
         const right=e.currentTarget.value;
         const rest=pairs.filter(pair=>pair.left!==o.id&&pair.right!==right);
         pick({id:q.id,pairs:right?[...rest,{left:o.id,right}]:rest});
       }}>
-        <option value="">Chọn phương án</option>{rights.map(right=><option key={right.id} value={right.id}
-          disabled={pairs.some(pair=>pair.right===right.id&&pair.left!==o.id)}>{right.text}</option>)}
+        <option value="">Chọn phương án</option>{rights.map((right,index)=><option key={right.id} value={right.id}
+          disabled={pairs.some(pair=>pair.right===right.id&&pair.left!==o.id)}>Đoạn {String.fromCharCode(65+index)}</option>)}
       </select>
-    </label>)}</fieldset>;
+    </label>)}
+      <ol type="A">{rights.map(right=><li key={right.id} lang="en">{right.text}</li>)}</ol>
+    </fieldset>;
   }
   if(q.type==='single_choice'||q.type==='multi_choice'){
     const selected=answer&&'selected' in answer?answer.selected:[];
@@ -225,6 +227,7 @@ export default function SqlPractice({data}:{data:Exercise}){
       {q.audio.map((cue,i)=><Clip key={q.id+cue.id} clip={cue} index={i}/>)}
       <AnswerInput key={q.id} q={q} speaking={set.skill==='speaking'} answer={answers[q.id]} pick={pick}/>
     </article>}
+    <div class="practice-footer">
     <nav aria-label={isCards?'Điều hướng thẻ':'Điều hướng câu'}>
       <button type="button" disabled={at===0||busy} onClick={()=>setAt(at-1)}>Quay lại</button>
       <button type="button" disabled={at===total-1||busy} onClick={()=>setAt(at+1)}>Tiếp theo</button>
@@ -234,5 +237,6 @@ export default function SqlPractice({data}:{data:Exercise}){
     <button class="practice-submit" type="button" disabled={busy} onClick={()=>{
       if(answered<required&&!confirm){setConfirm(true);return;}void submit();
     }}>{busy?'Đang nộp…':confirm?'Xác nhận nộp':isCards?'Kết thúc ôn':'Nộp bài'}</button>
+    </div>
   </section>;
 }
