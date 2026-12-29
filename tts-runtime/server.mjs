@@ -3,23 +3,27 @@ import { readFileSync } from 'node:fs';
 import sql from 'mssql';
 
 const password = readFileSync('/run/config/reader-password', 'utf8').trim();
-const connection = new sql.ConnectionPool({
+const config = {
   server: 'tts-sql',
   user: 'tts_catalog_reader',
-  database: 'english_learning_tts',
   password,
   connectionTimeout: 2000,
   requestTimeout: 2200,
   pool: { min: 0, max: 6, idleTimeoutMillis: 30000 },
   options: { encrypt: true, trustServerCertificate: true },
-});
-connection.on('error', () => console.error('SQL Server connection unavailable'));
-let connecting;
-async function pool() {
-  if (connection.connected) return connection;
-  if (!connecting) connecting = connection.connect().finally(() => { connecting = undefined; });
-  return connecting;
+};
+function database(name) {
+  const connection = new sql.ConnectionPool({...config, database:name});
+  connection.on('error', () => console.error('SQL Server connection unavailable:', name));
+  let connecting;
+  return {connection, async pool(){
+    if (connection.connected) return connection;
+    if (!connecting) connecting = connection.connect().finally(() => { connecting = undefined; });
+    return connecting;
+  }};
 }
+const preview = database('english_learning_tts');
+const library = database('english_learning_20261228');
 
 const parts = [
   ['read-aloud','repeat','image','retell','short','group','situation','swt','essay'],
@@ -31,7 +35,7 @@ parts.forEach((kinds, i) => sections.set('part-' + (i + 1), kinds));
 sections.set('speaking', parts[0].slice(0, 7));
 
 async function exercises(kinds) {
-  const query = (await pool()).request();
+  const query = (await preview.pool()).request();
   const where = kinds.map((kind, i) => {
     query.input('kind' + i, sql.VarChar(35), 'resource|pte:' + kind + ':%');
     return 'item_key LIKE @kind' + i;
@@ -56,12 +60,69 @@ function reply(res, code, data) {
   res.end(JSON.stringify(data));
 }
 
+const pageSize = 24;
+const collections = {
+  items: {table:'catalog.live_items', fields:'version_id AS id, title, title_vi, item_type AS kind, cefr_level AS level, credit', order:'item_type, title, version_id'},
+  sets: {table:'practice.live_sets', fields:'set_version_id AS id, title, instructions_vi AS description, skill AS kind, cefr_level AS level', order:'skill, title, set_version_id'},
+  words: {table:'vocab.live_words', fields:'sense_version_id AS id, lemma AS title, pos AS kind, vi, examples, phonetics, cefr_level AS level', order:'lemma, sense_version_id'},
+};
+const uuid = '[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}';
+const detailRoute = new RegExp('^/library/items/('+uuid+')$');
+const audioRoute = new RegExp('^/library/audio/('+uuid+')$');
+const itemKinds = ['exam','grammar','lesson','listening','news','reading','resource','writing'];
+const audioKey = /^(?:daily\/[\w-]+|samples\/(?:[\w-]+\/)*[\w-]+)\.(mp3|wav)$/;
+
+async function browseLibrary(path, params, res) {
+  if(path==='/library'){
+    const group = params.get('group') || 'items';
+    const page = Number(params.get('page') || 1);
+    const kind = params.get('kind') || '';
+    if(!Object.hasOwn(collections,group) || !Number.isInteger(page) || page<1 || page>100 ||
+      (kind && (group!=='items' || !itemKinds.includes(kind)))){
+      return reply(res,400,{code:'invalid_page'});
+    }
+    const {table,fields,order} = collections[group];
+    const query = (await library.pool()).request().input('offset',sql.Int,(page-1)*pageSize);
+    const filter = kind ? ' WHERE item_type=@kind' : '';
+    if(kind)query.input('kind',sql.VarChar(16),kind);
+    const {recordsets} = await query.query(
+      `SELECT COUNT(*) AS total FROM ${table}${filter};
+       SELECT ${fields} FROM ${table}${filter} ORDER BY ${order} OFFSET @offset ROWS FETCH NEXT ${pageSize} ROWS ONLY;`
+    );
+    return reply(res,200,{source:'sqlserver',total:recordsets[0][0].total,page,pageSize,items:recordsets[1]});
+  }
+  const detail=detailRoute.exec(path);
+  if(detail){
+    const query=(await library.pool()).request().input('id',sql.UniqueIdentifier,detail[1]);
+    const {recordsets}=await query.query(
+      `SELECT version_id AS id, title, title_vi, language, item_type AS kind, credit FROM catalog.live_items WHERE version_id=@id;
+       SELECT block_id AS id, text, block_type AS kind, language, speaker_label AS speaker FROM catalog.live_blocks WHERE version_id=@id AND text IS NOT NULL ORDER BY order_index,block_id;
+       SELECT DISTINCT media_id AS id, mime_type AS mime FROM catalog.tts_library_audio WHERE version_id=@id ORDER BY id;`
+    );
+    const item=recordsets[0][0];
+    if(!item)return reply(res,404,{code:'not_found'});
+    return reply(res,200,{item,blocks:recordsets[1],audio:recordsets[2]});
+  }
+  const media=audioRoute.exec(path);
+  if(media){
+    const query=(await library.pool()).request().input('id',sql.UniqueIdentifier,media[1]);
+    const {recordset}=await query.query('SELECT TOP (1) storage_key FROM catalog.tts_library_audio WHERE media_id=@id');
+    const key=recordset[0]?.storage_key;
+    if(!key||!audioKey.test(key))return reply(res,404,{code:'not_found'});
+    res.writeHead(200,{'X-Accel-Redirect':'/_tts_library_media/'+key});
+    return res.end();
+  }
+  return reply(res,404,{code:'not_found'});
+}
+
 const server = createServer(async (req, res) => {
   if (req.method !== 'GET') return reply(res, 405, { code: 'method_not_allowed' });
-  const path = req.url?.split('?')[0] ?? '/';
+  const url = new URL(req.url ?? '/', 'http://localhost');
+  const path = url.pathname;
   try {
+    if (path === '/library' || path.startsWith('/library/')) return await browseLibrary(path,url.searchParams,res);
     if (path === '/catalog') {
-      const result = await (await pool()).request().query(
+      const result = await (await preview.pool()).request().query(
         "SELECT COUNT(*) AS questions, COUNT(CASE WHEN JSON_VALUE(item, '$.recording') IS NOT NULL THEN 1 END) AS recordings FROM catalog.tts_preview_pte",
       );
       return reply(res, 200, { source: 'sqlserver', ...result.recordset[0] });
@@ -76,4 +137,4 @@ const server = createServer(async (req, res) => {
   }
 });
 server.listen(3074, '0.0.0.0');
-process.once('SIGTERM', () => server.close(() => { void connection.close(); }));
+process.once('SIGTERM', () => server.close(() => { void Promise.allSettled([preview.connection.close(),library.connection.close()]); }));

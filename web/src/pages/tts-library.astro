@@ -1,0 +1,25 @@
+---
+import Library from '../islands/TtsLibrary';
+import globalStyles from '../styles/global.css?inline';
+---
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Kho học liệu SQL · Tiếng Anh Mỗi Ngày</title>
+    <style is:inline set:html={globalStyles} />
+  </head>
+  <body>
+    <main>
+      <a href="/tts/web#/kham-pha">Về Khám phá</a>
+      <h1>Kho học liệu SQL</h1>
+      <Library client:load />
+    </main>
+  </body>
+</html>
+<style>
+  main { width: min(100% - 2rem, 48rem); margin: 2rem auto; }
+  h1 { margin: 1rem 0; line-height: 1.2; }
+</style>

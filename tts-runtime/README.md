@@ -13,3 +13,9 @@ SQL Server Express 2025 có volume riêng và chỉ hiện diện trên mạng D
 5. Build repo TTS với `ELT_BASE_PATH=/tts/` và `PUBLIC_ELT_SQL_API=1`. Triển khai thư mục build vào mount `data/tts-preview/current` của nginx. Cập nhật nginx từ cấu hình đã commit, rồi xác nhận `/tts/api/catalog` trả `source: sqlserver` sau đăng nhập và HTTP 401 khi mở bằng phiên khách.
 
 Để chạy kiểm thử SQL, dùng database tạm trong môi trường tách biệt. Bản sao lưu SQL chỉ lưu nội dung và metadata bản thu. MP3 thuộc bản release tĩnh. Giữ bản sao của cả hai trước khi thay dữ liệu.
+
+## Kho học liệu SQL từ gói ngày 28/12/2026
+
+Kho /tts/library dùng database english_learning_20261228. Khôi phục bản sao lưu vào database mới trên SQL Server 2025 và chạy tệp kiểm tra của gói trước khi nối. learner-library.sql cấp đúng năm quyền đọc cho login tts_catalog_reader đã có. Kho chỉ đọc nội dung đã phát hành. API luyện PTE hiện có tiếp tục lấy từ english_learning_tts để giữ liên kết bản thu.
+
+Đặt hai thư mục âm thanh theo đúng storage_key dưới data/tts-import-20261229/media/. So SHA-256 với catalog.media_assets trước khi đưa vào mount chỉ đọc. Nginx phát âm thanh qua API có phiên đăng nhập và chỉ mở các bản đã phát hành. Tệp sao lưu, ZIP, bản ghi nguồn hạn chế và mật khẩu nằm ngoài Git. Sau khi cập nhật, kiểm tra /tts/api/library trả 401 cho khách và đủ ba danh mục khi đăng nhập.

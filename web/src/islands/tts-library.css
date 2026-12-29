@@ -1,0 +1,16 @@
+body:has(.sql-library) { background: #f6f7f2; color: #1d2b24; }
+.sql-library { display: grid; gap: 1rem; overflow-wrap: anywhere; }
+.sql-library nav { display: flex; flex-wrap: wrap; gap: .5rem; }
+.sql-library button { min-height: 44px; padding: .5rem .75rem; border: 1px solid #829689; border-radius: .5rem; background: white; color: #173524; text-align: left; }
+.sql-library button[aria-pressed=true] { background: #234b34; color: white; }
+.sql-library button:disabled { opacity: .55; }
+.sql-library-list { list-style: none; display: grid; gap: .65rem; padding: 0; margin: 0; }
+.sql-library-list li, .sql-library-detail { background: white; border: 1px solid #d4ddd7; border-radius: .65rem; padding: 1rem; }
+.sql-library-title { font-weight: 700; width: 100%; }
+.sql-library-block { white-space: pre-wrap; }
+.sql-library-detail { display: grid; gap: .8rem; }
+.sql-library-detail > button { justify-self: start; }
+.sql-library-credit { color: #40594b; font-size: .875rem; }
+.sql-library audio { width: 100%; max-width: 28rem; }
+.sql-library label { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
+.sql-library select { min-height: 44px; padding: .4rem .6rem; border: 1px solid #829689; border-radius: .5rem; }
