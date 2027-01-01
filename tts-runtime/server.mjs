@@ -79,6 +79,29 @@ const skills = ['reading','listening','writing','speaking','vocabulary','grammar
 const itemKinds = ['exam','grammar','lesson','listening','news','reading','resource','writing'];
 const audioKey = /^(?:daily\/[\w-]+|samples\/(?:[\w-]+\/)*[\w-]+)\.(mp3|wav)$/;
 
+// Share only concurrent reads of the same public page. A later request
+// must recheck the live views, including any changes to publication rights.
+const pendingPages = new Map();
+async function readPage(group, page, kind, publicOnly) {
+  const {table,fields,order} = (publicOnly ? publicCollections : collections)[group];
+  const query = (await library.pool()).request().input('offset',sql.Int,(page-1)*pageSize);
+  const filter = kind ? (group==='items'?' WHERE item_type=@kind':' WHERE skill=@kind') : '';
+  if(kind)query.input('kind',sql.VarChar(16),kind);
+  const entryFields = publicOnly && group !== 'items'
+    ? fields + ", (SELECT attribution, license, license_url, source_url, use_role FROM catalog.tts_public_credits c WHERE c.id=x." +
+      (group==='words' ? 'sense_version_id' : 'set_version_id') + " FOR JSON PATH) AS credits"
+    : fields;
+  // Evaluate the expensive live set view once, even for an empty page.
+  const statement = publicOnly && group==='sets'
+    ? `SELECT set_version_id, title, instructions_vi, skill, cefr_level INTO #visibleSets FROM ${table}${filter};
+       SELECT COUNT(*) AS total FROM #visibleSets;
+       SELECT ${entryFields} FROM #visibleSets x ORDER BY ${order} OFFSET @offset ROWS FETCH NEXT ${pageSize} ROWS ONLY;`
+    : `SELECT COUNT(*) AS total FROM ${table}${filter};
+       SELECT ${entryFields} FROM ${table} x${filter} ORDER BY ${order} OFFSET @offset ROWS FETCH NEXT ${pageSize} ROWS ONLY;`;
+  const {recordsets} = await query.query(statement);
+  return {source:'sqlserver',total:recordsets[0][0].total,page,pageSize,items:recordsets[1]};
+}
+
 async function browseLibrary(path, params, res, publicOnly = false) {
   const groups = publicOnly ? publicCollections : collections;
   const blocks = publicOnly ? 'catalog.tts_public_blocks' : 'catalog.live_blocks';
@@ -92,19 +115,14 @@ async function browseLibrary(path, params, res, publicOnly = false) {
       (kind && !validKinds.includes(kind))){
       return reply(res,400,{code:'invalid_page'});
     }
-    const {table,fields,order} = groups[group];
-    const query = (await library.pool()).request().input('offset',sql.Int,(page-1)*pageSize);
-    const filter = kind ? (group==='items'?' WHERE item_type=@kind':' WHERE skill=@kind') : '';
-    if(kind)query.input('kind',sql.VarChar(16),kind);
-    const entryFields = publicOnly && group !== 'items'
-      ? fields + ", (SELECT attribution, license, license_url, source_url, use_role FROM catalog.tts_public_credits c WHERE c.id=x." +
-        (group==='words' ? 'sense_version_id' : 'set_version_id') + " FOR JSON PATH) AS credits"
-      : fields;
-    const {recordsets} = await query.query(
-      `SELECT COUNT(*) AS total FROM ${table}${filter};
-       SELECT ${entryFields} FROM ${table} x${filter} ORDER BY ${order} OFFSET @offset ROWS FETCH NEXT ${pageSize} ROWS ONLY;`
-    );
-    return reply(res,200,{source:'sqlserver',total:recordsets[0][0].total,page,pageSize,items:recordsets[1]});
+    if(!publicOnly)return reply(res,200,await readPage(group,page,kind,false));
+    const key = `${group}:${page}:${kind}`;
+    let pending = pendingPages.get(key);
+    if(!pending){
+      pending = readPage(group,page,kind,true).finally(()=>pendingPages.delete(key));
+      pendingPages.set(key,pending);
+    }
+    return reply(res,200,await pending);
   }
   const detail=detailRoute.exec(path);
   if(detail){
